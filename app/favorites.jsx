@@ -2,11 +2,11 @@ import { useEffect, useState } from 'react';
 import { View, Text, FlatList, StyleSheet, TouchableOpacity, ActivityIndicator } from 'react-native';
 import { useSelector } from 'react-redux';
 import { useRouter } from 'expo-router';
+import { fetchMultiplePlaces } from '../services/placesApi';
 import { useTheme } from '../store/themeContext';
-import { GOOGLE_PLACES_API_KEY } from '@env';
 
 export default function Favorites() {
-  const favoriteIds = useSelector((state) => state.favorites); // array of place IDs or display names
+  const favoriteIds = useSelector((state) => state.favorites); // array of queries
   const router = useRouter();
   const { theme } = useTheme();
   const isDark = theme === 'dark';
@@ -14,54 +14,28 @@ export default function Favorites() {
   const [places, setPlaces] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const bgColor = isDark ? '#121212' : '#fff';
-  const cardColor = isDark ? '#1e1e1e' : '#f9f9f9';
+  const bg = isDark ? '#121212' : '#fff';
   const textColor = isDark ? '#fff' : '#222';
   const secondaryText = isDark ? '#aaa' : '#666';
-  const buttonColor = 'teal';
+  const cardColor = isDark ? '#1e1e1e' : '#f9f9f9';
+  const accentColor = 'teal';
 
   useEffect(() => {
-    async function fetchFavorites() {
+    async function loadFavorites() {
       setLoading(true);
-      const results = [];
-
-      for (const id of favoriteIds) {
-        try {
-          const response = await fetch('https://places.googleapis.com/v1/places:searchText', {
-            method: 'POST',
-            headers: {
-              'Content-Type': 'application/json',
-              'X-Goog-Api-Key': GOOGLE_PLACES_API_KEY,
-              'X-Goog-FieldMask': 'places.displayName,places.formattedAddress,places.priceLevel,places.rating',
-            },
-            body: JSON.stringify({ textQuery: id }),
-          });
-
-          const data = await response.json();
-          if (data.places && data.places.length > 0) {
-            results.push(data.places[0]);
-          }
-        } catch (err) {
-          console.error('Error fetching favorite place:', err);
-        }
-      }
-
+      const results = await fetchMultiplePlaces(favoriteIds);
       setPlaces(results);
       setLoading(false);
     }
 
-    if (favoriteIds.length > 0) {
-      fetchFavorites();
-    } else {
-      setPlaces([]);
-      setLoading(false);
-    }
+    if (favoriteIds.length > 0) loadFavorites();
+    else setLoading(false);
   }, [favoriteIds]);
 
   const renderItem = ({ item }) => (
     <TouchableOpacity
       style={[styles.card, { backgroundColor: cardColor }]}
-      onPress={() => router.push(`/places/${item.displayName?.text}`)}
+      onPress={() => router.push(`/places/${encodeURIComponent(item.displayName.text)}`)}
     >
       <Text style={{ color: textColor, fontSize: 18, fontWeight: '600' }}>
         {item.displayName?.text}
@@ -70,7 +44,7 @@ export default function Favorites() {
         {item.formattedAddress}
       </Text>
       {item.rating && (
-        <Text style={{ color: buttonColor, fontSize: 12, marginTop: 6 }}>
+        <Text style={{ color: accentColor, fontSize: 12, marginTop: 6 }}>
           ⭐ {item.rating}
         </Text>
       )}
@@ -82,27 +56,22 @@ export default function Favorites() {
     </TouchableOpacity>
   );
 
-  if (loading) {
-    return (
-      <View style={[styles.container, { backgroundColor: bgColor }]}>
-        <ActivityIndicator size="large" color={buttonColor} />
-      </View>
-    );
-  }
+  if (loading) return <ActivityIndicator size="large" color={accentColor} style={{ flex: 1, justifyContent: 'center' }} />;
 
-  if (places.length === 0) {
+  if (places.length === 0)
     return (
-      <View style={[styles.container, { backgroundColor: bgColor }]}>
-        <Text style={{ color: secondaryText, textAlign: 'center', fontSize: 16 }}>
+      <View style={[styles.container, { backgroundColor: bg }]}>
+        <Text style={{ color: secondaryText, fontSize: 16, textAlign: 'center', marginTop: 20 }}>
           No favorites yet.
         </Text>
       </View>
     );
-  }
 
   return (
-    <View style={[styles.container, { backgroundColor: bgColor }]}>
-      <Text style={[styles.title, { color: textColor }]}>My Favorites</Text>
+    <View style={[styles.container, { backgroundColor: bg }]}>
+      <Text style={{ color: accentColor, fontSize: 24, fontWeight: 'bold', textAlign: 'center', marginBottom: 20 }}>
+        My Favorites
+      </Text>
       <FlatList
         data={places}
         keyExtractor={(item, index) => index.toString()}
@@ -115,6 +84,5 @@ export default function Favorites() {
 
 const styles = StyleSheet.create({
   container: { flex: 1, paddingTop: 50, paddingHorizontal: 16 },
-  title: { fontSize: 24, fontWeight: 'bold', marginBottom: 20, textAlign: 'center' },
   card: { padding: 16, marginBottom: 12, borderRadius: 8, elevation: 2 },
 });
