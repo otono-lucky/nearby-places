@@ -93,7 +93,7 @@ Expo CLI (npm install -g expo-cli)
 Google Places API Key
 
 Clone the repository
-git clone https://github.com/your-username/places-explorer.git
+git clone https://github.com/otono-lucky/nearby-places
 cd places-explorer
 
 Install dependencies
